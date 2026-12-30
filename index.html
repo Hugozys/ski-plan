@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>雪上训练清单</title>
+<meta name="claude:search" content="双板滑雪基础平行式的逐日训练清单，像健身应用一样一次只显示一个练习。选择行程和第几天，逐项查看要练几趟、注意什么、回看哪节课的哪一段，点大按钮计数。每个练习带一个跳到对应教学视频时间点的链接。另有一起滑时用的单句提示和每天的检验标准。手机竖屏使用，大字大按钮。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="雪上训练">
+<meta name="theme-color" content="#EEF2F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A131D" media="(prefers-color-scheme: dark)">
+<style>
+:root{
+  /* 布局：手机单列。顶部选行程和天，中间是当天清单，点进去是一次一个练习的全屏卡片 */
+  --bg:#EEF2F5; --card:#FFFFFF; --ink:#0D1B2A; --muted:#55687A; --line:#D3DCE4;
+  --accent:#D9480F; --accent-ink:#FFFFFF; --done:#1B7F47; --done-bg:#E2F3EA; --soft:#E4EAEF;
+  --num:"Barlow Condensed","DIN Alternate","Helvetica Neue",sans-serif;
+  --body:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A131D; --card:#142130; --ink:#EAF0F5; --muted:#94A6B7; --line:#26384B;
+    --accent:#FF8A3D; --accent-ink:#1A0E05; --done:#52C78F; --done-bg:#143325; --soft:#1C2C3D;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A131D; --card:#142130; --ink:#EAF0F5; --muted:#94A6B7; --line:#26384B;
+  --accent:#FF8A3D; --accent-ink:#1A0E05; --done:#52C78F; --done-bg:#143325; --soft:#1C2C3D;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+
+/* 顶部选择 */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg button{min-height:48px;border-radius:10px;background:var(--soft);font-size:14px;font-weight:600;line-height:1.2;padding:4px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.days{display:flex;gap:6px}
+.days button{flex:1;min-height:48px;border-radius:10px;background:var(--card);border:1.5px solid var(--line);font-family:var(--num);font-size:22px;font-weight:700}
+.days button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.days button .pct{display:block;font-family:var(--body);font-size:11px;font-weight:500;opacity:.8}
+
+/* 当天概览 */
+.hero{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px;border:1px solid var(--line)}
+.hero h1{margin:0;font-size:24px;line-height:1.25;text-wrap:balance}
+.hero .focus{margin:0;color:var(--muted);font-size:15px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--done);border-radius:4px}
+.stat{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.go{min-height:64px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-size:19px;font-weight:700;padding:8px 14px;line-height:1.25;text-align:left;display:flex;flex-direction:column;justify-content:center}
+.go small{font-size:13px;font-weight:500;opacity:.9}
+
+/* 标签页 */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs button{min-height:46px;border-radius:10px;font-weight:600;background:var(--soft);font-size:15px}
+.tabs button[aria-selected="true"]{background:var(--card);box-shadow:inset 0 0 0 2px var(--ink)}
+
+.sec{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:8px 2px 0}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;min-height:64px;width:100%}
+.row .idx{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--num);font-size:22px;font-weight:700;background:var(--soft)}
+.row.done .idx{background:var(--done-bg);color:var(--done)}
+.row.cur{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.row .nm{font-weight:600;line-height:1.3}
+.row .mt{font-size:13px;color:var(--muted)}
+.row .ct{font-family:var(--num);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.row.done .ct{color:var(--done)}
+
+/* 提示 */
+.cue{background:var(--ink);color:var(--bg);border-radius:16px;padding:20px 18px;display:flex;flex-direction:column;gap:8px}
+.cue .k{font-size:13px;opacity:.75;font-weight:600}
+.cue .t{font-size:28px;font-weight:700;line-height:1.25;text-wrap:balance}
+.cue .s{font-size:14px;opacity:.8}
+.btn2{min-height:56px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);font-weight:600;width:100%}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;color:var(--muted)}
+.note b{color:var(--ink)}
+.cuelist{display:flex;flex-direction:column;gap:6px}
+.cuelist button{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:52px;font-size:16px}
+.cuelist button.rec{box-shadow:inset 4px 0 0 var(--accent)}
+.cuelist button small{display:block;color:var(--muted);font-size:12px}
+
+/* 检验 */
+.chk{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;width:100%;min-height:60px}
+.chk .bx{width:36px;height:36px;border-radius:9px;border:2px solid var(--muted);display:grid;place-items:center;font-size:22px;font-weight:700;color:transparent}
+.chk.on .bx{background:var(--done);border-color:var(--done);color:#fff}
+.chk.on{background:var(--done-bg)}
+.offl{text-align:center;font-size:12px;color:var(--muted);padding:0 16px calc(16px + env(safe-area-inset-bottom))}
+.reset{color:var(--muted);font-size:14px;text-decoration:underline;min-height:44px;align-self:center}
+
+/* 单个练习全屏 */
+.sheet{position:fixed;inset:0;background:var(--bg);display:none;flex-direction:column;z-index:10}
+.sheet.open{display:flex}
+.sh-top{display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px}
+.sh-top button{min-height:48px;min-width:72px;border-radius:10px;background:var(--soft);font-weight:600;padding:0 14px}
+.sh-top .pos{font-family:var(--num);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.sh-body{flex:1;overflow-y:auto;padding:4px 16px 16px;display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%;margin:0 auto}
+.tag{align-self:flex-start;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--muted)}
+.sh-body h2{margin:0;font-size:26px;line-height:1.25;text-wrap:balance}
+.counter{display:grid;gap:10px}
+.counter.two{grid-template-columns:1fr 1fr}
+.tap{min-height:132px;border-radius:18px;background:var(--card);border:2px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:8px}
+.tap .side{font-size:15px;font-weight:700;color:var(--muted)}
+.tap .big{font-family:var(--num);font-size:64px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.tap .big em{font-style:normal;font-size:34px;color:var(--muted)}
+.tap .hint{font-size:13px;color:var(--muted)}
+.tap.full{background:var(--done-bg);border-color:var(--done)}
+.tap.full .big,.tap.full .side{color:var(--done)}
+.undo{display:flex;gap:10px}
+.undo button{flex:1;min-height:44px;border-radius:10px;background:var(--soft);font-size:14px;color:var(--muted);font-weight:600}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tips li{background:var(--card);border-radius:12px;padding:12px 14px;font-size:19px;line-height:1.4;font-weight:500;border-left:5px solid var(--accent)}
+.steps{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:6px;font-size:18px}
+.src{font-size:14px;color:var(--muted)}
+.watch{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;border-radius:12px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600}
+.watch .play{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:16px;flex:none}
+.watch small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.watch:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sh-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:10px 16px calc(18px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
+.sh-nav button{min-height:64px;border-radius:14px;font-weight:700;font-size:18px;background:var(--soft)}
+.sh-nav .nx.ready{background:var(--accent);color:var(--accent-ink)}
+@media (prefers-reduced-motion:no-preference){.tap:active{transform:scale(.98)}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="当前练习"></div>
+
+<script>
+/* ---------- 数据 ---------- */
+// 练习：n 名称, r 目标次数, u 单位, s 是否左右各做, m 预计分钟, t 要点, src 回看, steps 步骤
+const A = (登坡提示) => [
+  {sec:'A 开滑前', n:'不穿板热身', r:1, u:'遍', m:4, src:'第14课 7:33 起',
+   steps:['踝膝髋环绕','侧弓步','髋环绕','脊柱旋转','单脚捡杖'], t:['每个动作约 10 下']},
+  {sec:'A 开滑前', n:'不穿板原地转腿', r:15, u:'次', s:1, m:2, src:'第4课 2:14–4:30',
+   t:['脚先转，上身不动','向内、向外都做']},
+  {sec:'A 开滑前', n:'横向登坡', r:1, u:'段 20 米', s:1, m:4, src:'第19课',
+   t:[登坡提示||'山下板立住刃，再迈山上脚','重心跟到山上板正上方','只伸膝，不伸髋，上身保持前倾']},
+];
+const B = {sec:'B 第一趟', n:'热身滑一趟', r:1, u:'趟', m:10, src:'第15课',
+  steps:['横切起伏','斜滑脚踝滚动回山','山上板外刃单脚回山','连续转腿','犁式转弯 4–6 个','半犁式 4–6 个','平行式到底'],
+  t:['人多就跳过横切，转腿改成面朝山下做']};
+const C = (n,r,u,s,m,src,t)=>({sec:'C 独练',n,r,u,s,m,src,t});
+
+const CUES = [
+  ['小腿一直贴着鞋舌','姿态 · 第2、6课'],
+  ['手在肚脐高度，腋下打开，杖握紧','不舒展 · 第6课'],
+  ['入弯数“一、二”再转','上身带转、小犁式 · 第7、8课'],
+  ['先站到山上脚，再转','小犁式 · 第8课'],
+  ['外腿跪鞋舌，外肩沉下去','姿态 · 第5、20课'],
+  ['双杖拖地滑 6–8 个弯','上身带转 · 第4课'],
+  ['踏步转弯 4–6 个','压力转移 · 第18课'],
+  ['朝山下板板头方向伸展','重心移动 · 第9课'],
+  ['刃换过来就转腿，别等到冲下去','蓝道时机 · 第10课'],
+  ['平路上：单脚滑、左右滚脚踝','平衡 · 第15课'],
+  ['等人时：横向登坡 10 米','外刃承重 · 第19课'],
+];
+
+const 站姿=C('原地摆基本站姿',10,'次',0,5,'第6课 0:34–4:22',['上身与小腿平行','腋下打开，手在肚脐高度','雪杖握紧，与雪面 60–70 度']);
+const 滚原地=C('原地脚踝滚动',10,'次',1,4,'第7课 1:57–2:45',['只动脚，重心不挪','不要把脚拉过来']);
+const 滚一=(r)=>C('斜滑滚山上脚，回山',r,'趟',1,r*3,'第7课 3:00–8:05',['犁式出发，山下脚压力大','只滚山上脚，然后等它平行','宽板距，不管板距']);
+const J弯=(r)=>C('J 形弯：面朝山下出发',r,'个',1,r*3,'第7课 8:05–13:30',['滚内脚 → 别着急 → 完全平行 → 转腿施压','是滚过来的，不是抬或拽过来的']);
+const 滚三=C('斜滑滚山下脚，往山下转',6,'个',1,18,'第7课 13:30–15:45',['人别动，压力留在山上脚','等到完全平行再转腿施压']);
+const 连接=(r)=>C('连接成宽板距平行',r,'趟',0,r*5,'第7课 15:45–17:15',['弯末直接站起来，不变回犁式','接着滚山下脚','慢']);
+const 站起=C('斜滑“压下去—站起来”',4,'趟',1,12,'第8课 3:26–4:35',['山上腿伸展 + 重心微微往山上移','站起来时不能侧滑']);
+const 抬脚=C('站起来后抬山下脚',4,'趟',1,12,'第8课 5:18–6:20',['全部重量在山上板外刃','稳不住就抬、放、抬、放']);
+const 全流程=(r)=>C('站—滚—等—转腿施压',r,'趟',0,r*4,'第8课 6:43–7:20',['宽板距、缓坡、慢','滚动后心里数“一、二”','上身一主动转，全部归零']);
+const 第九课=[
+  C('原地确认板距',1,'次',0,1,'第6课 0:41–1:10',['鞋外沿与骨盆同宽，两脚间约一拳','低头看一次，之后不再看']),
+  C('正常板距：站—滚—等—转腿施压',3,'趟',0,10,'第9课 0:55–1:30',['先不加重心移动','体会滚动变轻松']),
+  C('斜滑：前后移动重心',3,'趟',1,8,'第9课 5:10–6:30',['整体前移，不是上身趴','小腿前侧压力变大']),
+  C('斜滑：滚动 + 朝板头方向伸展 + 等',6,'个',1,18,'第9课 6:46–8:40',['方向：山下板的板头','发力在山上腿由屈到伸','上身朝向不变']),
+  C('完整缓坡基础平行式',5,'趟',0,22,'第9课 11:51–12:15',['引身、滚动、等待','转腿、施压','上身什么都不做']),
+  C('双杖拖地 1 趟，再正常 1 趟',2,'趟',0,10,'第4课 8:03–8:55',['对比两趟的上身']),
+];
+const 总验收=['视频正面：绿道 10 个弯，全程平行，板距约与胯同宽，入弯没有犁式','视频背面：入弯时肩膀没有抢在雪板前面转','和第一天的“之前”视频对比','自评上身、板距、平行、站姿，记下最低的一项'];
+
+const PLAN = {
+ t1a:{label:'第一程 4 天', days:[
+  {t:'站姿 + 转腿', f:'找到基本站姿，让腿而不是上身来转。今天只用犁式和横切。', a:A(), cue:[0,1],
+   c:[C('拍“之前”视频',1,'段',0,5,'',['用现在的平行式滑 8–10 个弯','请朋友正面拍']), 站姿,
+      C('平行横切 + 起伏',6,'趟',0,12,'第6课 12:14–13:45',['起伏后回到原姿态和板距','出发前先看山上']),
+      C('斜滑只转山上腿',4,'趟',1,12,'第3课 5:50–6:40',['压力在山下脚','屁股和肩不动']),
+      C('犁式转弯：摸膝外侧',2,'趟',0,8,'第3课 8:25–9:40',['纯侧向','手不绕到前面']),
+      C('犁式转弯：双杖拖地强转腿',3,'趟',0,12,'第4课 8:03–8:55',['脚先转','两个杖尖始终不离雪','不起伏']),
+      C('犁式转弯：外腿跪鞋舌',2,'趟',0,8,'第5课 1:15–2:45',['上身不侧倾','外膝角度锁住，别往下坐'])],
+   k:['拖杖犁式连续 8 个弯，杖尖不离雪，肩膀不甩','视频侧面（横切）：上身前倾与小腿大致平行','视频背面（拖杖犁式）：只有腿在转']},
+  {t:'内脚滚动', f:'最重要的一天。内脚从内刃滚到外刃，然后等。全程宽板距。', a:A(), cue:[2,5],
+   c:[滚原地, 滚一(6), J弯(6), 滚三, 连接(3)],
+   k:['滚山上脚回山：左右各连续 5 次成功，上身和重心没往山上挪','J 形弯左右各 5 个里至少 4 个是滚过来的','视频正面（连接）：入弯没有先出现犁式','哪一侧明显差？记下来']},
+  {t:'站到新外板上', f:'转换阶段把重量交到山上板的外刃。仍然宽板距。', a:A('今天做大步、慢节奏：山下板拖上来的时间拉长'), cue:[3,6],
+   c:[站起, 抬脚,
+      C('踏步转弯：先犁式，再平行',3,'趟',0,12,'第18课 0:15–3:55',['步子小而轻','腿转，身体不转','站上去时上身不直起来']),
+      全流程(4)],
+   k:['抬山下脚在山上板外刃稳 3 秒不侧滑，左右各 3 次','踏步转弯连续 6 个，“一”的时候上身朝向不变','视频正面：绿道 10 个宽板距平行弯，入弯没有犁式']},
+  {t:'收板距 + 重心移动', f:'缓坡基础平行式，第一程验收。', a:A(), cue:[7,4], c:第九课, k:总验收},
+ ]},
+ t1b:{label:'第一程 3 天', days:[
+  {t:'站姿 + 转腿 + 滚动入门', f:'内容最多的一天，尽量赶第一班缆车。前 35 分钟站姿和转腿，后 55 分钟学滚动。', a:A(), cue:[0,4,5],
+   c:[C('拍“之前”视频',1,'段',0,5,'',['用现在的平行式滑 8–10 个弯','请朋友正面拍']), 站姿,
+      C('平行横切 + 起伏',4,'趟',0,10,'第6课 12:14–13:45',['起伏后回到原姿态和板距','出发前先看山上']),
+      C('犁式转弯：双杖拖地强转腿',3,'趟',0,12,'第4课 8:03–8:55',['脚先转','两个杖尖始终不离雪','外腿跪鞋舌，不起伏']),
+      滚原地, 滚一(6), J弯(6)],
+   k:['拖杖犁式连续 8 个弯，杖尖不离雪，肩膀不甩','滚山上脚回山：左右各连续 5 次成功','J 形弯左右各 5 个里至少 4 个是滚过来的','视频侧面（横切）：上身前倾与小腿大致平行','视频正面（J 形弯）：内板慢慢放平再翻过去']},
+  {t:'滚动完成 + 站到新外板上', f:'前 40 分钟做完第 7 课，后 50 分钟是第 8 课。仍然宽板距。', a:A('今天做大步、慢节奏，是下半段的预习，不要省'), cue:[3,2,10],
+   c:[滚一(2), J弯(3), 滚三, 连接(2), 站起, 抬脚, 全流程(4)],
+   k:['滚山下脚左右各 5 个里至少 4 个，身体没往弯里倒','抬山下脚在山上板外刃稳 3 秒不侧滑，左右各 3 次','视频正面：绿道 10 个宽板距平行弯，入弯没有犁式','视频背面：等待时肩膀没有主动转']},
+  {t:'收板距 + 重心移动', f:'缓坡基础平行式，第一程验收。入弯没有犁式比板距到位更重要。', a:A(), cue:[7,4], c:第九课, k:总验收},
+ ]},
+ t2:{label:'第二程 4 天', days:[
+  {t:'找回来', f:'换了雪场，先恢复第一程最后一天的状态。今天练得轻一些。', a:A(), cue:[3,2],
+   c:[C('体检：斜滑滚山上脚回山',3,'趟',1,8,'第7课 3:00',['还做得出来吗']),
+      C('体检：站起来抬山下脚',3,'趟',1,8,'第8课 5:18',['山上板外刃稳 3 秒']),
+      C('踏步转弯：先犁式，再平行',3,'趟',0,12,'第18课 0:15–4:20',['步子小而轻','腿转，身体不转','站上去时上身不直起来','第一程只滑了 3 天的话做 5 趟']),
+      C('缓坡基础平行式',4,'趟',0,16,'第9课 11:51',['引身、滚动、等待','转腿、施压']),
+      C('最弱一项的对应练习',1,'组 15 分钟',0,15,'见 summary.md',['第一程自评最低的那一项'])],
+   k:['两个体检动作都还做得出来','视频：绿道 10 个弯，达到第一程验收水平','没达到：明天重复今天，蓝道往后推一天']},
+  {t:'上蓝道，先求不变形', f:'同样的平行式，坡陡一点。等待短一点，但必须等到山下板完全换刃。', a:A(), cue:[8,0],
+   c:[C('绿道热一趟完整平行式',1,'趟',0,6,'第9课',[]),
+      C('蓝道横切：站姿、板距、起伏',4,'趟',0,10,'第6课 12:14',['确认在这个坡度不害怕、不后坐','出发前先看山上']),
+      C('蓝道 J 形弯，做完停住',5,'个',1,20,'第10课 1:07–2:10',['引身、滚动、等到换刃、转腿施压','每个弯单独做，回山停住']),
+      C('时机对比：晚转 2 趟，早转 2 趟',4,'趟',0,16,'第10课 3:00–4:00',['先故意等到面朝滚落线再转','再早一点开始，体会弯变小、速度变慢']),
+      C('蓝道连续弯',3,'趟',0,15,'第10课',['等待短一点','用早入控制阶段来控速，不用犁式刹'])],
+   k:['视频正面（蓝道）：连续 8 个弯，入弯没有犁式','每个弯之间速度大致一样，没有越滑越快','犁式回来了：回到单个 J 形弯，或退回绿道较陡的一段']},
+  {t:'蓝道上立住刃', f:'收翻蹬：内腿收、翻，外腿跪、蹬。只练到蓝道上不侧滑失控。', a:A(), cue:[4,1],
+   c:[C('原地：内腿屈并向外打开',10,'次',1,3,'第10课 5:10–5:48',['外腿随之倾斜']),
+      C('横滑降中收翻蹬，急停',5,'次',1,10,'第10课 6:05–6:49',['山上腿屈、翻；山下腿跪、蹬','板距变宽不用管']),
+      C('斜滑加速后收翻蹬，回山',5,'次',1,12,'第10课 7:31–8:40',['先加速，别太慢','回头看雪面：两条清晰的线']),
+      C('收翻蹬后加转腿',5,'次',1,12,'第10课 8:46–9:56',['屁股不甩出去','身体不倒']),
+      C('蓝道完整平行式',3,'趟',0,18,'第10课 12:28',['引身、滚动、等待','转腿、立刃、施压']),
+      C('蓝道双杖拖地 1 趟',1,'趟',0,6,'第20课 9:01',['陡坡最容易把上身带转叫回来'])],
+   k:['斜滑收翻蹬留下两条清晰的线，左右都能做','视频背面（蓝道）：没有甩屁股、扭腰','蓝道连续 10 个弯，速度可控，全程平行']},
+  {t:'整合与验收', f:'少练多滑。今天大部分时间和朋友在一起。', a:A(), cue:[2],
+   c:[C('最弱一项的对应练习',1,'组 15 分钟',0,15,'见 summary.md',[]),
+      C('斜滑“抬、放”山上脚',3,'趟',1,8,'第20课 6:10–7:10',['外腿跪足鞋舌，外肩沉下去','轨迹要回山，不能侧滑下去']),
+      C('斜滑抬起山上脚，一路回山到对面',3,'趟',1,8,'第20课 8:13–8:45',['出发前看山上','鹤弯只做到这一步']),
+      C('验收视频：绿道 2 趟，蓝道 2 趟',4,'趟',0,20,'',['正面、背面、侧面各拍一段'])],
+   k:['上身：入弯时肩膀不抢先；拖杖滑和正常滑看起来差不多','小犁式：绿道 10 弯、蓝道 8 弯，入弯全程平行','板距：鞋外沿大致与骨盆同宽，弯里弯外变化不大','姿态：上身与小腿平行，转换阶段不站直、不后坐','外刃：抬山下脚稳 3 秒；抬山上脚有回山轨迹','流畅：蓝道连续弯速度均匀','和第一天的“之前”视频放在一起看']},
+ ]},
+ home:{label:'在家 4 天', days:[
+  {t:'每天 10 分钟', f:'不上雪的四天。每天做一遍，点“重置”再做第二天。', a:[], noB:1, cue:[],
+   c:[{sec:'陆地',n:'对镜子摆基本站姿',r:5,u:'次',m:2,src:'第6课',t:['侧面看上身与小腿是否平行']},
+      {sec:'陆地',n:'原地转腿',r:20,u:'次',s:1,m:2,src:'第4课',t:['脚先转，上身不动']},
+      {sec:'陆地',n:'站立脚踝滚动',r:10,u:'次',s:1,m:2,src:'第7课',t:['单脚支撑，另一只脚内外翻','重心不动']},
+      {sec:'陆地',n:'单脚站立捡东西',r:5,u:'次',s:1,m:2,src:'第14课',t:[]},
+      {sec:'陆地',n:'侧弓步 + 髋环绕',r:10,u:'次',s:1,m:2,src:'第14课',t:['转腿受限、屁股跟着甩，靠练髋的灵活度解决']}],
+   k:['重看第9课 8:40–10:43：转上身的错误与小犁式的来源','重看第8课 6:43–8:15：站、滚、等','重看第10课 1:07–4:00：陡坡的时机','整理第一程的视频，标出最差的弯是哪个方向']},
+ ]},
+};
+
+/* B 站视频：课号 → BV 号（UP 主 SkiiCat） */
+const BV={1:'BV1GVtv6bEk5',2:'BV1Pqb36UEhi',3:'BV16QY66vELR',4:'BV1KYeY6bEyu',5:'BV1SYaw6gEX2',6:'BV1WMa46eE9T',7:'BV1vTHz64EBN',8:'BV1RKpe61E7u',9:'BV1HFWc6vERz',10:'BV1QunJ68ExS',14:'BV155WY6LEBC',15:'BV1YssC6GEGi',18:'BV1Bv1hzUENF',19:'BV1WxkZzfE49',20:'BV1dxUnzdEAq'};
+// 从“第7课 3:00–8:05”里取课号和起始时间，生成带时间点的链接
+function videoUrl(src){
+  const m=/第(\d+)/.exec(src||''); if(!m||!BV[m[1]]) return '';
+  const t=/(\d+):(\d\d)/.exec(src);
+  return 'https://www.bilibili.com/video/'+BV[m[1]]+'/'+(t?'?t='+(t[1]*60+ +t[2]):'');
+}
+
+/* ---------- 状态 ---------- */
+const KEY='ski-plan-v2';
+let S={v:'t1a',d:0,tab:'drill',n:{},k:{},cue:{}};
+try{const x=JSON.parse(localStorage.getItem(KEY)||'null'); if(x&&PLAN[x.v]) S=Object.assign(S,x);}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+let open=-1, armed=false;
+
+const day=()=>PLAN[S.v].days[Math.min(S.d,PLAN[S.v].days.length-1)];
+const did=()=>S.v+'-'+S.d;
+const seq=(dy=day())=>[...dy.a, ...(dy.noB?[]:[B]), ...dy.c];
+const cnt=(i,side,id=did())=>(S.n[id+'-'+i+(side||'')]||0);
+const isDone=(x,i,id=did())=>x.s?(cnt(i,'L',id)>=x.r&&cnt(i,'R',id)>=x.r):cnt(i,'',id)>=x.r;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const target=x=>(x.s?'左右各 ':'')+x.r+' '+x.u;
+
+/* ---------- 主界面 ---------- */
+function render(){
+  const P=PLAN[S.v], dy=day(), q=seq(), id=did();
+  const doneN=q.filter((x,i)=>isDone(x,i)).length;
+  const next=q.findIndex((x,i)=>!isDone(x,i));
+  const left=q.reduce((a,x,i)=>a+(isDone(x,i)?0:(x.m||0)),0);
+  let h='';
+  h+='<div class="seg" role="group" aria-label="行程">'+Object.keys(PLAN).map(v=>
+    `<button data-v="${v}" aria-pressed="${v===S.v}">${esc(PLAN[v].label)}</button>`).join('')+'</div>';
+  if(P.days.length>1) h+='<div class="days" role="group" aria-label="第几天">'+P.days.map((d,i)=>{
+    const qq=seq(d), dn=qq.filter((x,j)=>isDone(x,j,S.v+'-'+i)).length;
+    return `<button data-d="${i}" aria-pressed="${i===S.d}">Day ${i+1}<span class="pct">${dn}/${qq.length}</span></button>`}).join('')+'</div>';
+  h+=`<section class="hero"><h1>${esc(dy.t)}</h1><p class="focus">${esc(dy.f)}</p>
+    <div class="bar"><i style="width:${q.length?doneN/q.length*100:0}%"></i></div>
+    <div class="stat"><span>完成 ${doneN} / ${q.length} 项</span><span>${left?'约剩 '+left+' 分钟':'今天的练习做完了'}</span></div>
+    ${next>=0?`<button class="go" data-open="${next}"><small>${doneN?'继续':'开始'} · 第 ${next+1} 项 · ${esc(target(q[next]))}</small>${esc(q[next].n)}</button>`
+      :`<button class="go" data-tab="check"><small>练习全部完成</small>去看今天的检验标准</button>`}
+  </section>`;
+  h+='<div class="tabs" role="tablist">'+[['drill','练习'],['cue','一起滑'],['check','检验']].map(([k,l])=>
+    `<button role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join('')+'</div>';
+
+  if(S.tab==='drill'){
+    let last='';
+    q.forEach((x,i)=>{
+      if(x.sec!==last){ if(last) h+='</div>'; h+=`<div class="sec">${esc(x.sec)}</div><div class="list">`; last=x.sec; }
+      const dn=isDone(x,i);
+      const c=x.s?`${cnt(i,'L')}·${cnt(i,'R')}/${x.r}`:`${cnt(i)}/${x.r}`;
+      h+=`<button class="row${dn?' done':''}${i===next?' cur':''}" data-open="${i}">
+        <span class="idx">${dn?'✓':i+1}</span>
+        <span><span class="nm">${esc(x.n)}</span><br><span class="mt">${esc(target(x))}${x.src?' · '+esc(x.src):''}</span></span>
+        <span class="ct">${c}</span></button>`;
+    });
+    if(last) h+='</div>';
+    h+=`<button class="reset" data-reset>${armed?'再点一次，清空这一天的计数':'重置这一天'}</button>`;
+  }
+  if(S.tab==='cue'){
+    const rec=dy.cue||[], cur=S.cue[id]??(rec[0]??0);
+    h+=`<section class="cue"><span class="k">这一趟只想一件事</span><span class="t">${esc(CUES[cur][0])}</span><span class="s">${esc(CUES[cur][1])}</span></section>
+      <button class="btn2" data-cuenext>下一趟换一条</button>
+      <div class="note"><b>跟不上朋友的那一趟：</b>不想技术，安全跟下来。或者约缆车底下见，自己滑自己的节奏。高速和害怕会把旧习惯叫回来，不算退步。</div>
+      <div class="sec">全部提示（橙色边 = 今天推荐）</div><div class="cuelist">`+
+      CUES.map((c,i)=>`<button data-cue="${i}" class="${rec.includes(i)?'rec':''}">${esc(c[0])}<small>${esc(c[1])}</small></button>`).join('')+'</div>';
+  }
+  if(S.tab==='check'){
+    h+='<div class="note"><b>收工前：</b>请朋友拍两段，每段 15 秒。一段正面，一段背面或侧面。</div><div class="list">'+
+      dy.k.map((t,i)=>{const on=!!S.k[id+'-'+i];
+        return `<button class="chk${on?' on':''}" data-chk="${i}" aria-pressed="${on}"><span class="bx">✓</span><span>${esc(t)}</span></button>`}).join('')+'</div>';
+  }
+  document.getElementById('app').innerHTML=h;
+}
+
+/* ---------- 单个练习 ---------- */
+function sheet(){
+  const el=document.getElementById('sheet');
+  if(open<0){el.classList.remove('open');el.innerHTML='';return;}
+  const q=seq(), x=q[open], dn=isDone(x,open);
+  const tap=(side,label)=>{const c=cnt(open,side), full=c>=x.r;
+    return `<button class="tap${full?' full':''}" data-inc="${side}" aria-label="${label||''} 完成一${x.u}，当前 ${c}，目标 ${x.r}">
+      ${label?`<span class="side">${label}</span>`:''}
+      <span class="big">${full?'✓ ':''}${c}<em> / ${x.r}</em></span>
+      <span class="hint">${full?'够了':'点一下 +1'}　${esc(x.u)}</span></button>`};
+  el.innerHTML=`<div class="sh-top"><button data-close>← 清单</button><span class="pos">${open+1} / ${q.length}</span><span style="min-width:72px"></span></div>
+   <div class="sh-body"><span class="tag">${esc(x.sec)}</span><h2>${esc(x.n)}</h2>
+    <div class="counter${x.s?' two':''}">${x.s?tap('L','左')+tap('R','右'):tap('','')}</div>
+    <div class="undo">${x.s?'<button data-dec="L">左 −1</button><button data-dec="R">右 −1</button>':'<button data-dec="">撤销一次</button>'}</div>
+    ${x.steps?'<ol class="steps">'+x.steps.map(s=>`<li>${esc(s)}</li>`).join('')+'</ol>':''}
+    ${x.t&&x.t.length?'<ul class="tips">'+x.t.map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':''}
+    ${x.src?(videoUrl(x.src)?`<a class="watch" href="${videoUrl(x.src)}" target="_blank" rel="noopener"><span class="play">▶</span><span>在 B 站回看<small>${esc(x.src)}</small></span></a>`:`<div class="src">参考：${esc(x.src)}</div>`):''}
+   </div>
+   <div class="sh-nav"><button data-go="-1" ${open===0?'disabled style="opacity:.4"':''}>上一项</button>
+     <button class="nx${dn?' ready':''}" data-go="1">${open===q.length-1?'完成，回清单':'下一项 →'}</button></div>`;
+  el.classList.add('open');
+}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const d=b.dataset, id=did();
+  if(!('reset' in d)) armed=false;
+  if(d.v){S.v=d.v;S.d=0;}
+  else if(d.d!==undefined){S.d=+d.d;}
+  else if(d.tab){S.tab=d.tab;}
+  else if(d.open!==undefined){open=+d.open;}
+  else if('close' in d){open=-1;}
+  else if(d.go){const n=open+ +d.go, q=seq(); open=(n<0)?0:(n>=q.length?-1:n);}
+  else if(d.inc!==undefined){const k=id+'-'+open+d.inc; S.n[k]=(S.n[k]||0)+1;}
+  else if(d.dec!==undefined){const k=id+'-'+open+d.dec; S.n[k]=Math.max(0,(S.n[k]||0)-1);}
+  else if(d.chk!==undefined){const k=id+'-'+d.chk; S.k[k]=!S.k[k];}
+  else if('cuenext' in d){const rec=day().cue||[], cur=S.cue[id]??(rec[0]??0); S.cue[id]=(cur+1)%CUES.length;}
+  else if(d.cue!==undefined){S.cue[id]=+d.cue; window.scrollTo(0,0);}
+  else if('reset' in d){
+    if(!armed){armed=true;}
+    else{armed=false; for(const o of [S.n,S.k]) for(const k of Object.keys(o)) if(k.startsWith(id+'-')) delete o[k];}
+  }
+  save(); render(); sheet();
+});
+render();
+/* 离线：注册 service worker，并在页脚显示是否已可离线使用 */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+    const f=document.createElement('div'); f.className='offl'; f.textContent='✓ 已保存到本机，没有信号也能打开';
+    document.body.appendChild(f);
+  }).catch(()=>{});
+}
+</script>
+</body>
+</html>
