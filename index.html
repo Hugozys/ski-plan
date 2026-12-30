@@ -262,7 +262,10 @@ const BV={1:'BV1GVtv6bEk5',2:'BV1Pqb36UEhi',3:'BV16QY66vELR',4:'BV1KYeY6bEyu',5:
 function videoUrl(src){
   const m=/第(\d+)/.exec(src||''); if(!m||!BV[m[1]]) return '';
   const t=/(\d+):(\d\d)/.exec(src);
-  return 'https://www.bilibili.com/video/'+BV[m[1]]+'/'+(t?'?t='+(t[1]*60+ +t[2]):'');
+  if(!t) return 'https://www.bilibili.com/video/'+BV[m[1]]+'/';
+  const sec=t[1]*60+ +t[2];
+  // t 是网页版的秒数；start_progress 是 B 站手机端用的毫秒数。两个都带上
+  return 'https://www.bilibili.com/video/'+BV[m[1]]+'/?t='+sec+'&start_progress='+sec*1000;
 }
 
 /* ---------- 状态 ---------- */
