@@ -64,7 +64,12 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tabs button{min-height:46px;border-radius:10px;font-weight:600;background:var(--soft);font-size:15px}
 .tabs button[aria-selected="true"]{background:var(--card);box-shadow:inset 0 0 0 2px var(--ink)}
 
-.sec{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:8px 2px 0}
+.sec{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.04em;margin:8px 2px 0;display:flex;justify-content:space-between}
+.sec span{font-weight:500;letter-spacing:0}
+.tm{color:var(--ink);font-weight:600}
+.est{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.est span{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column}
+.est b{font-size:18px;color:var(--ink);font-weight:700}
 .list{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;min-height:64px;width:100%}
 .row .idx{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--num);font-size:22px;font-weight:700;background:var(--soft)}
@@ -307,12 +312,14 @@ function render(){
   if(S.tab==='drill'){
     let last='';
     q.forEach((x,i)=>{
-      if(x.sec!==last){ if(last) h+='</div>'; h+=`<div class="sec">${esc(x.sec)}</div><div class="list">`; last=x.sec; }
+      if(x.sec!==last){ if(last) h+='</div>';
+        const sub=q.filter(y=>y.sec===x.sec).reduce((a,y)=>a+(y.m||0),0);
+        h+=`<div class="sec">${esc(x.sec)}<span>约 ${sub} 分钟</span></div><div class="list">`; last=x.sec; }
       const dn=isDone(x,i);
       const c=x.s?`${cnt(i,'L')}·${cnt(i,'R')}/${x.r}`:`${cnt(i)}/${x.r}`;
       h+=`<button class="row${dn?' done':''}${i===next?' cur':''}" data-open="${i}">
         <span class="idx">${dn?'✓':i+1}</span>
-        <span><span class="nm">${esc(x.n)}</span><br><span class="mt">${esc(target(x))}${x.src?' · '+esc(x.src):''}</span></span>
+        <span><span class="nm">${esc(x.n)}</span><br><span class="mt"><b class="tm">约 ${x.m||1} 分钟</b> · ${esc(target(x))}${x.src?' · '+esc(x.src):''}</span></span>
         <span class="ct">${c}</span></button>`;
     });
     if(last) h+='</div>';
@@ -346,6 +353,7 @@ function sheet(){
       <span class="hint">${full?'够了':'点一下 +1'}　${esc(x.u)}</span></button>`};
   el.innerHTML=`<div class="sh-top"><button data-close>← 清单</button><span class="pos">${open+1} / ${q.length}</span><span style="min-width:72px"></span></div>
    <div class="sh-body"><span class="tag">${esc(x.sec)}</span><h2>${esc(x.n)}</h2>
+    <div class="est"><span>目标<b>${esc(target(x))}</b></span><span>预计<b>约 ${x.m||1} 分钟</b></span></div>
     <div class="counter${x.s?' two':''}">${x.s?tap('L','左')+tap('R','右'):tap('','')}</div>
     <div class="undo">${x.s?'<button data-dec="L">左 −1</button><button data-dec="R">右 −1</button>':'<button data-dec="">撤销一次</button>'}</div>
     ${x.steps?'<ol class="steps">'+x.steps.map(s=>`<li>${esc(s)}</li>`).join('')+'</ol>':''}
